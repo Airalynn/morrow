@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #fff3ea;
+  --card: #fffaf0;
+  --cream: #fffdf7;
+  --ink: #4a3a36;
+  --ink-deep: #3d2b28;
+  --mut: #8c746c;
+  --line: #f6cfd6;
+  --pink: #ffc6d1;
+  --pink-dark: #c1456a;
+  --pink-deep: #b03358;
+  --pink-border: #f4a9b8;
+  --sage: #9db38a;
+  --sage-dark: #7e9a68;
+  --sage-deep: #5f8049;
+  --sage-olive: #6f8a3a;
+  --sage-btn: #a9bf72;
+  --note: #fde7a8;
+  --shadow: 0 8px 22px rgba(160, 70, 90, 0.24);
+  --scr: 'Pinyon Script', 'Caveat', cursive;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.5;
+  background: repeating-linear-gradient(
+      90deg,
+      #ffc6d1 0 28px,
+      #ffb6c5 28px 56px
+    )
+    fixed;
+  overflow-x: hidden;
+}
+
+.font-script {
+  font-family: var(--scr);
+}
+
+.font-serif-italic {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+}
+
+.font-serif-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-pixel {
+  font-family: 'Press Start 2P', monospace;
+}
+
+.font-clean {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+}
+
+/* Scrapbook lacy widget card */
+.scrapbook-card {
+  position: relative;
+  background: #fffaf0;
+  border: 7px dotted #ffffff;
+  border-radius: 26px;
+  box-shadow: 0 8px 22px rgba(160, 70, 90, 0.28);
+  color: var(--ink);
+}
+
+.scrapbook-card::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed #f4a9b8;
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+/* Timer graph-paper background */
+.timer-grid-bg {
+  background-color: #fffaf0;
+  background-image:
+    linear-gradient(#f9d0d7 1px, transparent 1px),
+    linear-gradient(90deg, #f9d0d7 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Ruled notebook paper with 22px line spacing */
+.notebook-paper {
+  background-color: #fffbf0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 21px,
+    #f3bfca 21px 22px
+  );
+  background-position: 0 11px;
+  background-size: 100% 22px;
+  background-repeat: repeat-y;
+}
+
+.todo-row-hover {
+  transition: background-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .todo-row-hover:hover {
+    background-color: #fde8ef;
+  }
+}
+
+/* Calendar trailing decorative cells */
+.cal-dim-1 {
+  background: repeating-linear-gradient(135deg, #e6efcf 0 7px, #fffdf8 7px 14px);
+}
+.cal-dim-2 {
+  background:
+    linear-gradient(90deg, rgba(229, 154, 172, 0.32) 50%, transparent 50%),
+    linear-gradient(rgba(142, 174, 110, 0.32) 50%, transparent 50%);
+  background-size: 14px 14px;
+}
+.cal-dim-3 {
+  background: radial-gradient(#f4a9b8 1.5px, transparent 1.7px) 0 0 / 10px 10px, #fffafb;
+}
+.cal-dim-0 {
+  background: #fdf0f3;
+}
+
+/* Washi tape strips on Calendar modal */
+.washi-tape-pink::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 14px;
+  background: repeating-linear-gradient(135deg, #ffc6d1 0 5px, #ffe1e7 5px 10px);
+  opacity: 0.92;
+}
+
+.washi-tape-green::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 14px;
+  background: repeating-linear-gradient(135deg, #c9dc9a 0 5px, #e6efcf 5px 10px);
+  opacity: 0.92;
+}
+
+/* Drawer / modal scrollbar styling */
+.cozy-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.cozy-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cozy-scroll::-webkit-scrollbar-thumb {
+  background: #f0b8c5;
+  border-radius: 999px;
+}
+.cozy-scroll::-webkit-scrollbar-thumb:hover {
+  background: #e295a7;
+}
+
+/* Rich text editor styling inside Journal */
+.journal-editor-area {
+  background: #fffdf7;
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--ink);
+  min-height: 320px;
+  padding: 18px 20px;
+  border: 1.5px solid #f0dfd0;
+  border-radius: 14px;
+  outline: none;
+}
+
+.journal-editor-area:focus {
+  border-color: #9db38a;
+  box-shadow: 0 0 0 3px rgba(157, 179, 138, 0.18);
+}
+
+.journal-editor-area h3 {
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0.6em 0 0.3em;
+}
+
+.journal-editor-area ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
+}
+
+.journal-editor-area ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
+}
+
+.journal-reader-body {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+.journal-reader-body h3 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin: 0.6em 0 0.3em;
+}
+
+.journal-reader-body ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
+}
+
+.journal-reader-body ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
