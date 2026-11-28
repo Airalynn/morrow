@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   ImagePlus,
+  Maximize2,
   Paperclip,
   Pencil,
   Plus,
@@ -55,6 +56,14 @@ export const JournalModal: React.FC<JournalModalProps> = ({
   // Reading state
   const [readId, setReadId] = useState<string | null>(initialEntryId);
 
+  // Lightbox image viewer state
+  const [lightbox, setLightbox] = useState<{
+    images: string[];
+    index: number;
+    date: string;
+    title: string;
+  } | null>(null);
+
   // Editor state
   const [isNew, setIsNew] = useState(initialMode === 'new');
   const [editId, setEditId] = useState('');
@@ -72,11 +81,82 @@ export const JournalModal: React.FC<JournalModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (lightbox) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setLightbox(null);
+          return;
+        }
+        if (lightbox.images.length > 1 && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index:
+                    (prev.index - 1 + prev.images.length) %
+                    prev.images.length,
+                }
+              : null
+          );
+          return;
+        }
+        if (lightbox.images.length > 1 && e.key === 'ArrowRight') {
+          e.preventDefault();
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index + 1) % prev.images.length,
+                }
+              : null
+          );
+          return;
+        }
+        return;
+      }
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, lightbox]);
+
+  const handleDownloadLightboxImage = async () => {
+    if (!lightbox) return;
+    const src = lightbox.images[lightbox.index];
+    if (!src) return;
+
+    const mimeMatch = src.match(/^data:image\/([a-zA-Z0-9+.-]+);/);
+    const rawExt = mimeMatch ? mimeMatch[1].toLowerCase() : 'jpg';
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt === 'svg+xml' ? 'svg' : rawExt;
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(lightbox.date)
+      ? lightbox.date
+      : td();
+    const filename = `journal-${safeDate}-${lightbox.index + 1}.${ext}`;
+
+    try {
+      const res = await fetch(src);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      onToast(`Saved ${filename}`);
+    } catch {
+      const link = document.createElement('a');
+      link.href = src;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      onToast(`Saved ${filename}`);
+    }
+  };
 
   useEffect(() => {
     if (view === 'edit' && editorRef.current) {
@@ -603,12 +683,30 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               {readEntry.imgs && readEntry.imgs.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-6">
                   {readEntry.imgs.map((src, i) => (
-                    <img
+                    <button
                       key={i}
-                      src={src}
-                      alt=""
-                      className="w-full max-h-72 object-cover rounded-xl border-4 border-white shadow-md"
-                    />
+                      type="button"
+                      onClick={() =>
+                        setLightbox({
+                          images: readEntry.imgs || [],
+                          index: i,
+                          date: readEntry.date,
+                          title: readEntry.title,
+                        })
+                      }
+                      aria-label={`View image ${i + 1} of ${readEntry.imgs?.length || 1}`}
+                      className="group relative block w-full overflow-hidden rounded-xl border-4 border-white shadow-md bg-[#fffaf0] cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#e89fb1]"
+                    >
+                      <img
+                        src={src}
+                        alt={`${readEntry.title} photo ${i + 1}`}
+                        className="w-full h-56 sm:h-52 object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                      />
+                      <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#fffcf4]/90 border border-[#f6cfd6] px-2 py-1 text-[11px] font-bold text-[#4a3a36] opacity-0 group-hover:opacity-100 transition-opacity shadow-xs">
+                        <Maximize2 className="w-3 h-3 text-[#b8415f]" />
+                        View
+                      </span>
+                    </button>
                   ))}
                 </div>
               )}
@@ -794,11 +892,25 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                           key={i}
                           className="bg-white p-1.5 pb-5 rounded shadow-sm border border-[#f6cfd6] relative"
                         >
-                          <img
-                            src={src}
-                            alt=""
-                            className="w-24 h-20 object-cover rounded-xs"
-                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightbox({
+                                images: imgs,
+                                index: i,
+                                date: date || td(),
+                                title: title.trim() || 'Journal image',
+                              })
+                            }
+                            aria-label={`Preview image ${i + 1}`}
+                            className="block cursor-zoom-in rounded-xs overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#e89fb1]"
+                          >
+                            <img
+                              src={src}
+                              alt={`Attachment ${i + 1}`}
+                              className="w-24 h-20 object-cover rounded-xs hover:opacity-90 transition-opacity"
+                            />
+                          </button>
                           <button
                             type="button"
                             onClick={() =>
@@ -862,6 +974,147 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               </div>
             </div>
           </form>
+        )}
+        {/* IMAGE LIGHTBOX GALLERY VIEWER */}
+        {lightbox && lightbox.images[lightbox.index] && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Journal image viewer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightbox(null);
+            }}
+            className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-[#3d1c26]/75 backdrop-blur-md p-3 sm:p-6"
+          >
+            {/* Top Bar: Counter + Save + Close */}
+            <div className="w-full max-w-5xl flex items-center justify-between gap-3 shrink-0">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-2 rounded-full bg-[#fffaf0]/95 border border-[#f6cfd6] px-3.5 py-1.5 shadow-md text-[13px] font-bold text-[#4a3a36]"
+              >
+                <span className="tabular-nums text-[#b8415f]">
+                  {lightbox.index + 1} / {lightbox.images.length}
+                </span>
+                <span className="hidden sm:inline text-[#8c746c] font-semibold truncate max-w-[260px]">
+                  · {lightbox.title}
+                </span>
+              </div>
+
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadLightboxImage()}
+                  aria-label="Save image"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#fffaf0] hover:bg-[#e9efdc] border border-[#f6cfd6] px-3.5 py-2 text-[13px] font-extrabold text-[#3d4f22] shadow-md transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-[#7e9a68]" />
+                  <span>Save image</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightbox(null)}
+                  aria-label="Close image viewer"
+                  className="w-9 h-9 rounded-full bg-[#fffaf0] hover:bg-[#ffe1e7] border border-[#f6cfd6] text-[#4a3a36] shadow-md flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Center Stage: Left Arrow + Framed Image + Right Arrow */}
+            <div className="relative flex-1 min-h-0 w-full max-w-5xl flex items-center justify-center gap-2 sm:gap-4 py-3">
+              {lightbox.images.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightbox((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            index:
+                              (prev.index - 1 + prev.images.length) %
+                              prev.images.length,
+                          }
+                        : null
+                    );
+                  }}
+                  aria-label="Previous image"
+                  className="absolute left-1 sm:static z-10 w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-full bg-[#fffaf0]/95 hover:bg-[#fff2f5] border border-[#f6cfd6] text-[#4a3a36] shadow-lg flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative max-w-full max-h-full flex items-center justify-center rounded-2xl bg-[#fffcf4] border border-[#f6cfd6] p-2 sm:p-3 shadow-2xl"
+              >
+                <img
+                  key={`${lightbox.index}-${lightbox.images[lightbox.index].slice(0, 32)}`}
+                  src={lightbox.images[lightbox.index]}
+                  alt={`${lightbox.title} (${lightbox.index + 1} of ${lightbox.images.length})`}
+                  className="max-w-[88vw] sm:max-w-[76vw] max-h-[72vh] w-auto h-auto object-contain rounded-xl select-none"
+                />
+              </div>
+
+              {lightbox.images.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightbox((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            index: (prev.index + 1) % prev.images.length,
+                          }
+                        : null
+                    );
+                  }}
+                  aria-label="Next image"
+                  className="absolute right-1 sm:static z-10 w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-full bg-[#fffaf0]/95 hover:bg-[#fff2f5] border border-[#f6cfd6] text-[#4a3a36] shadow-lg flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {/* Bottom Scrapbook Caption / Thumbnail Dots */}
+            <div className="w-full max-w-5xl flex items-center justify-center shrink-0">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-2.5 rounded-full bg-[#fffaf0]/95 border border-[#f6cfd6] px-4 py-1.5 shadow-md text-[12.5px] font-semibold text-[#6d5953]"
+              >
+                <span className="tabular-nums">{lightbox.date}</span>
+                {lightbox.images.length > 1 && (
+                  <div className="flex items-center gap-1.5 pl-1 border-l border-[#f3e3d4]">
+                    {lightbox.images.map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() =>
+                          setLightbox((prev) =>
+                            prev ? { ...prev, index: i } : null
+                          )
+                        }
+                        aria-label={`Jump to image ${i + 1}`}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          i === lightbox.index
+                            ? 'w-5 bg-[#d86b86]'
+                            : 'w-2 bg-[#f3ccd6] hover:bg-[#e89fb1]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
