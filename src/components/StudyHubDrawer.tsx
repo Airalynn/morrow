@@ -53,6 +53,7 @@ interface StudyHubDrawerProps {
   onEditSession: (session: StudySession) => void;
   onDeleteSession: (id: string) => void;
   onClose: () => void;
+  cloudUserLabel?: string | null;
 }
 
 type HubTab = 'today' | 'courses' | 'insights';
@@ -74,6 +75,7 @@ export const StudyHubDrawer: React.FC<StudyHubDrawerProps> = ({
   onEditSession,
   onDeleteSession,
   onClose,
+  cloudUserLabel,
 }) => {
   const [tab, setTab] = useState<HubTab>('today');
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
@@ -368,10 +370,21 @@ export const StudyHubDrawer: React.FC<StudyHubDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-2 text-[12.5px] text-[#8c746c] mt-1.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#f3ead6] text-[#4a3a36] font-bold">
-              ○ Local
-            </span>
-            <span>Saved on this browser</span>
+            {cloudUserLabel ? (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e5f0d8] text-[#4c6738] font-bold">
+                  ● Synced
+                </span>
+                <span className="truncate">Cloud synced · {cloudUserLabel}</span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#f3ead6] text-[#4a3a36] font-bold">
+                  ○ Local
+                </span>
+                <span>Saved on this browser</span>
+              </>
+            )}
           </div>
 
           {/* Horizontal Pill Tabs */}

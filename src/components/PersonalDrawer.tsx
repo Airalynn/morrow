@@ -23,6 +23,7 @@ interface PersonalDrawerProps {
   onUpdatePeriod: (id: string, start: string, end: string) => void;
   onDeletePeriod: (id: string) => void;
   onClose: () => void;
+  cloudUserLabel?: string | null;
 }
 
 type PersonalTab = 'all' | 'period' | 'journal';
@@ -49,6 +50,7 @@ export const PersonalDrawer: React.FC<PersonalDrawerProps> = ({
   onUpdatePeriod,
   onDeletePeriod,
   onClose,
+  cloudUserLabel,
 }) => {
   const [tab, setTab] = useState<PersonalTab>('all');
   const [periodMonth, setPeriodMonth] = useState(td());
@@ -273,10 +275,21 @@ export const PersonalDrawer: React.FC<PersonalDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-2 text-[12.5px] text-[#8c746c] mt-1.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#f3ead6] text-[#4a3a36] font-bold">
-              ○ Private
-            </span>
-            <span>Saved locally on this browser</span>
+            {cloudUserLabel ? (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e5f0d8] text-[#4c6738] font-bold">
+                  ● Synced
+                </span>
+                <span className="truncate">Private · Synced to {cloudUserLabel}</span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#f3ead6] text-[#4a3a36] font-bold">
+                  ○ Private
+                </span>
+                <span>Saved locally on this browser</span>
+              </>
+            )}
           </div>
 
           {/* Rounded Pill Tab Navigation matching Study Hub */}

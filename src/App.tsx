@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar as CalendarIcon,
+  LogOut,
   RotateCcw,
   Settings as SettingsIcon,
 } from 'lucide-react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   ActivePanel,
   CalendarEvent,
@@ -28,6 +30,13 @@ import {
   td,
   uid,
 } from './utils/storage';
+import { auth, signInWithGoogle, signOutUser } from './firebase';
+import {
+  bootstrapCloudState,
+  type CloudSyncSession,
+  subscribeCloudSync,
+  syncLocalChangesToCloud,
+} from './utils/cloudSync';
 import { StudyTimerWidget } from './components/StudyTimerWidget';
 import { TodayTodoWidget } from './components/TodayTodoWidget';
 import { DearDiaryWidget } from './components/DearDiaryWidget';
@@ -134,6 +143,18 @@ export default function App() {
     onConfirm: () => void;
   } | null>(null);
 
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [cloudReadyUid, setCloudReadyUid] = useState<string | null>(null);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+
+  const cloudSessionRef = useRef<CloudSyncSession | null>(null);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const latestStateRef = useRef<MorrowState>(state);
+  latestStateRef.current = state;
+
   const [toastMsg, setToastMsg] = useState('');
   const toastTimerRef = useRef<number | null>(null);
 
@@ -143,7 +164,11 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(''), 2500);
   }, []);
 
-  // Persist state safely
+  if (fatalError) {
+    throw fatalError;
+  }
+
+  // Persist local cache safely
   useEffect(() => {
     const ok = saveMorrowState(state);
     if (!ok) {
@@ -154,6 +179,130 @@ export default function App() {
   useEffect(() => {
     saveTimerState(timer);
   }, [timer]);
+
+  // Firebase Auth & Firestore real-time sync lifecycle
+  useEffect(() => {
+    let cancelled = false;
+    let unsubSync: (() => void) | null = null;
+
+    const unsubAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      if (unsubSync) {
+        unsubSync();
+        unsubSync = null;
+      }
+      cloudSessionRef.current = null;
+      setCloudReadyUid(null);
+      setAvatarFailed(false);
+      setUser(firebaseUser);
+      setAuthReady(true);
+
+      if (!firebaseUser) {
+        return;
+      }
+
+      const targetUid = firebaseUser.uid;
+      void (async () => {
+        try {
+          const result = await bootstrapCloudState(
+            targetUid,
+            latestStateRef.current
+          );
+          if (cancelled) return;
+
+          cloudSessionRef.current = result.session;
+          setState(result.hydratedState);
+          setCloudReadyUid(targetUid);
+
+          if (result.skippedOversizedCount > 0) {
+            showToast('Large journal attachments kept locally');
+          } else if (result.migratedFromLocal) {
+            showToast('Local data synced to your Google account');
+          }
+
+          unsubSync = subscribeCloudSync(targetUid, result.session, {
+            onRemoteWorkspace: (workspace) => {
+              setState((prev) => ({
+                ...prev,
+                ...workspace,
+              }));
+            },
+            onRemoteJournal: (journal) => {
+              setState((prev) => ({
+                ...prev,
+                journal,
+              }));
+            },
+            onFatalError: (err) => {
+              if (!cancelled) setFatalError(err);
+            },
+          });
+        } catch (err) {
+          if (!cancelled) {
+            setFatalError(err instanceof Error ? err : new Error(String(err)));
+          }
+        }
+      })();
+    });
+
+    return () => {
+      cancelled = true;
+      if (unsubSync) unsubSync();
+      unsubAuth();
+    };
+  }, [showToast]);
+
+  // Push local mutations to Firestore when signed in
+  useEffect(() => {
+    if (!user || cloudReadyUid !== user.uid || !cloudSessionRef.current) {
+      return;
+    }
+    const uidForWrite = user.uid;
+    const session = cloudSessionRef.current;
+    const snapshotState = state;
+
+    writeQueueRef.current = writeQueueRef.current
+      .then(() =>
+        syncLocalChangesToCloud(uidForWrite, snapshotState, session, showToast)
+      )
+      .catch((err) => {
+        setFatalError(err instanceof Error ? err : new Error(String(err)));
+      });
+  }, [state, user, cloudReadyUid, showToast]);
+
+  const handleSignIn = async () => {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (
+        code !== 'auth/popup-closed-by-user' &&
+        code !== 'auth/cancelled-popup-request'
+      ) {
+        showToast(
+          code === 'auth/popup-blocked'
+            ? 'Please allow popups to sign in with Google'
+            : 'Could not sign in with Google'
+        );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      await signOutUser();
+      showToast('Signed out · Saved locally');
+    } catch {
+      showToast('Could not sign out');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   // Live ticker for running stopwatch
   useEffect(() => {
@@ -609,6 +758,74 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2 pointer-events-auto">
+          {authReady &&
+            (user ? (
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#fffaf0] pl-1.5 pr-1.5 py-1 shadow-md border border-[#f6cfd6]/70">
+                <div className="inline-flex items-center gap-2 pl-0.5 pr-1">
+                  {user.photoURL && !avatarFailed ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || 'Account avatar'}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-6 h-6 rounded-full object-cover border border-[#f6cfd6]"
+                    />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-[#ffc6d1] text-[#3d2b28] text-[11px] font-extrabold flex items-center justify-center uppercase">
+                      {(user.displayName || user.email || 'M').slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="hidden sm:inline max-w-[130px] truncate text-xs font-bold text-[#4a3a36]">
+                    {user.displayName || user.email?.split('@')[0] || 'Synced'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={authBusy}
+                  title="Sign out"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#fff2f5] hover:bg-[#ffe1e7] px-2.5 py-1 text-xs font-bold text-[#b8415f] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSignIn}
+                disabled={authBusy}
+                className="inline-flex items-center gap-2 rounded-full bg-[#fffaf0] hover:bg-[#fff2f5] px-3.5 py-2 text-xs md:text-sm font-bold text-[#4a3a36] shadow-md transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <svg
+                  className="w-3.5 h-3.5 shrink-0"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3.01h3.88c2.27-2.09 3.58-5.17 3.58-8.84z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.11A12 12 0 0 0 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.55.37-2.27V6.62H1.26A12 12 0 0 0 0 12c0 1.94.46 3.77 1.26 5.38l4.01-3.11z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.26 6.62l4.01 3.11c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span className="sm:hidden">Sign in</span>
+                <span className="hidden sm:inline">
+                  {authBusy ? 'Signing in...' : 'Sign in with Google'}
+                </span>
+              </button>
+            ))}
+
           {state.layout && isDesktop && (
             <button
               type="button"
@@ -766,6 +983,9 @@ export default function App() {
           onUpdatePeriod={handleUpdatePeriod}
           onDeletePeriod={handleDeletePeriod}
           onClose={() => setActivePanel(null)}
+          cloudUserLabel={
+            user ? user.displayName || user.email || 'Account' : null
+          }
         />
       )}
 
@@ -813,6 +1033,9 @@ export default function App() {
             });
           }}
           onClose={() => setActivePanel(null)}
+          cloudUserLabel={
+            user ? user.displayName || user.email || 'Account' : null
+          }
         />
       )}
 

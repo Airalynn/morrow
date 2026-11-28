@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "WorkspaceState": {
+      "title": "WorkspaceState",
+      "description": "Synced Morrow workspace state containing courses, calendar events, tasks, study sessions, period entries, settings, music URL, and desktop widget positions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this workspace.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "courses": {
+          "type": "array",
+          "description": "List of courses and syllabus topics."
+        },
+        "events": {
+          "type": "array",
+          "description": "List of calendar events and deadlines."
+        },
+        "tasks": {
+          "type": "array",
+          "description": "List of today and scheduled to-do tasks."
+        },
+        "sessions": {
+          "type": "array",
+          "description": "Recorded study timer and manual study sessions."
+        },
+        "period": {
+          "type": "array",
+          "description": "Logged period cycle start and end dates."
+        },
+        "set": {
+          "type": "object",
+          "description": "User preferences (name, daily goal minutes, weekly goal minutes)."
+        },
+        "music": {
+          "type": "string",
+          "description": "Saved background music YouTube URL.",
+          "maxLength": 500
+        },
+        "layout": {
+          "type": "object",
+          "description": "Saved desktop widget coordinates (or null for default layout)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "courses",
+        "events",
+        "tasks",
+        "sessions",
+        "period",
+        "set",
+        "music",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "A rich-text journal entry owned by a user, stored individually to keep media payloads isolated.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique journal entry identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the entry author.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Journal entry headline.",
+          "maxLength": 240
+        },
+        "date": {
+          "type": "string",
+          "description": "Entry date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "html": {
+          "type": "string",
+          "description": "Formatted HTML content of the journal entry.",
+          "maxLength": 400000
+        },
+        "tags": {
+          "type": "array",
+          "description": "List of tag strings."
+        },
+        "imgs": {
+          "type": "array",
+          "description": "List of embedded image data URLs."
+        },
+        "files": {
+          "type": "array",
+          "description": "List of attached file descriptors."
+        },
+        "mood": {
+          "type": "string",
+          "description": "Selected mood emoji.",
+          "maxLength": 32
+        },
+        "course": {
+          "type": "string",
+          "description": "Optional associated course ID.",
+          "maxLength": 128
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "Whether the entry is saved as a draft."
+        },
+        "u": {
+          "type": "number",
+          "description": "Client modification timestamp in milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "date",
+        "html",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/data/{docId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceState"
+      },
+      "description": "Stores the user's primary synced Morrow workspace document at docId 'state'."
+    },
+    "/users/{userId}/journal/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/JournalEntry"
+      },
+      "description": "Stores individual journal entries in a per-user subcollection for real-time cross-device sync."
+    }
+  }
+}
